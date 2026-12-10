@@ -37,10 +37,6 @@ jobs:
     name: "client: ${{ matrix.client }}"
     steps:
       - uses: actions/checkout@v7
-      # Remove this when GitHub runner gets docker engine >= v28.1.0.
-      - uses: docker/setup-docker-action@v5
-        with:
-          version: version=v28.3.0
       - uses: actions/setup-python@v6
         with:
           python-version: 3.12
