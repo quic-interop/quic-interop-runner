@@ -44,7 +44,7 @@ Unless noted otherwise, test cases use HTTP/0.9 for file transfers. The name in 
 
 * **Handshake Loss** (`multiconnect`): Tests resilience of the handshake to high loss. The client establishes multiple connections (sequential or in parallel) and uses each connection to download a single file.
 
-* **V2** (`v2`): The client starts connecting in QUIC v1 with a `version_information` transport parameter that includes QUIC v2 (`0x6b3343cf`) in `other_versions`. The server selects QUIC v2 via compatible version negotiation. The client downloads one small file in QUIC v2.
+* **V2** (`v2`): The client starts connecting in QUIC v1 with a `version_information` transport parameter that includes QUIC v2 (`0x6b3343cf`) in `other_versions`. The server selects QUIC v2 via compatible version negotiation, and sends QUIC v2 as the chosen version in its `version_information`. The client downloads one small file in QUIC v2.
 
 * **Port Rebinding** (`rebind-port`): A NAT is simulated that changes the client's source port after the handshake. The server should perform path validation.
 
