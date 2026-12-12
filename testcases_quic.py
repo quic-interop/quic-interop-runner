@@ -1265,6 +1265,9 @@ class TestCaseV2(TestCaseQuic):
 
     def check(self) -> TestResult:
         super().check()
+        if not self._keylog_file():
+            logging.info("Can't check test result. SSLKEYLOG required.")
+            return TestResult.UNSUPPORTED
         # Client should initially send QUIC v1 packet.  It may send
         # QUIC v2 packet.
         versions = self._get_packet_versions(
@@ -1327,6 +1330,30 @@ class TestCaseV2(TestCaseQuic):
             )
             return TestResult.FAILED
 
+        # QUIC v2 endpoints must send the version_information transport
+        # parameter (RFC 9369, Section 4).  The server selects QUIC v2 from
+        # the client's Available Versions (RFC 9368, Section 2.3).
+        chosen, available = self._get_version_information(
+            self._client_trace().get_initial(Direction.FROM_CLIENT)
+        )
+        if chosen != {QUIC_VERSION} or QUIC_V2 not in available:
+            logging.info(
+                "Wrong version_information in client Initial. Chosen: %s, available: %s",
+                format_versions(chosen),
+                format_versions(available),
+            )
+            return TestResult.FAILED
+        chosen, _ = self._get_version_information(
+            self._server_trace().get_handshake(Direction.FROM_SERVER)
+        )
+        if chosen != {QUIC_V2}:
+            logging.info(
+                "Wrong chosen version in server version_information. Expected %s, got %s",
+                hex(QUIC_V2),
+                format_versions(chosen),
+            )
+            return TestResult.FAILED
+
         if not self._check_files():
             return TestResult.FAILED
 
@@ -1335,6 +1362,14 @@ class TestCaseV2(TestCaseQuic):
     def _get_packet_versions(self, packets: List) -> set:
         """Get a set of QUIC versions from packets."""
         return set([p["quic.version"] for p in packets])
+
+    def _get_version_information(self, packets: List) -> Tuple[set, set]:
+        """Get the Chosen and Available Versions of version_information."""
+        chosen, available = set(), set()
+        for p in packets:
+            chosen.update(p.get_all("tls.quic.parameter.vi.chosen_version"))
+            available.update(p.get_all("tls.quic.parameter.vi.other_version"))
+        return chosen, available
 
 
 class MeasurementGoodput(Measurement):
