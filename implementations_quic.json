@@ -88,5 +88,10 @@
     "image": "glendc/rama-quic-interop:edge",
     "url": "https://github.com/plabayo/rama",
     "role": "both"
+  },
+  "microproxy": {
+    "image": "mahmoudimus/microproxy-quic-interop:latest",
+    "url": "https://github.com/mahmoudimus/MicroProxy",
+    "role": "both"
   }
 }
