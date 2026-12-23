@@ -453,7 +453,13 @@ class TestCaseZeroRTT(TestCaseQuic):
             return TestResult.FAILED
         tr = self._client_trace()
         zeroRTTSize = self._payload_size(tr.get_0rtt())
-        oneRTTSize = self._payload_size(tr.get_1rtt(Direction.FROM_CLIENT))
+        # Only count stream data, which is the requests. Clients also send padding and
+        # path MTU probes, which say nothing about how the requests were sent.
+        oneRTTSize = sum(
+            len(data)
+            for p in tr.get_1rtt(Direction.FROM_CLIENT)
+            for data in p.get_all("quic.stream_data")
+        )
         logging.debug("0-RTT size: %d", zeroRTTSize)
         logging.debug("1-RTT size: %d", oneRTTSize)
         if zeroRTTSize == 0:
