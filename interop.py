@@ -455,21 +455,36 @@ class InteropRunner:
             )
             output = r.stdout
         except subprocess.TimeoutExpired as ex:
-            output = ex.stdout
+            output = ex.stdout or b""
             expired = True
 
         logging.debug("%s", output.decode("utf-8", errors="replace"))
 
+        cleanup_error = None
         if expired:
             logging.debug("Test failed: took longer than %ds.", test.timeout())
-            r = subprocess.run(
-                "docker compose --env-file empty.env stop " + containers,
-                shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                timeout=60,
-            )
-            logging.debug("%s", r.stdout.decode("utf-8", errors="replace"))
+            try:
+                r = subprocess.run(
+                    params + " docker compose --env-file empty.env stop " + containers,
+                    shell=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    timeout=60,
+                )
+                logging.debug("%s", r.stdout.decode("utf-8", errors="replace"))
+                if r.returncode:
+                    cleanup_error = (
+                        f"docker compose stop exited with code {r.returncode}"
+                    )
+            except subprocess.TimeoutExpired as ex:
+                logging.debug(
+                    "%s", (ex.stdout or b"").decode("utf-8", errors="replace")
+                )
+                cleanup_error = "docker compose stop timed out after 60 seconds"
+            except OSError as ex:
+                cleanup_error = f"docker compose stop failed: {ex}"
+            if cleanup_error:
+                logging.error("%s. Aborting suite after saving logs.", cleanup_error)
 
         # copy the pcaps from the simulator
         self._copy_logs("sim", sim_log_dir)
@@ -539,6 +554,9 @@ class InteropRunner:
         server_log_dir.cleanup()
         client_log_dir.cleanup()
         sim_log_dir.cleanup()
+        if cleanup_error:
+            log_file.close()
+            raise RuntimeError(cleanup_error)
         logging.debug(
             "Test: %s took %ss, status: %s",
             str(test),
